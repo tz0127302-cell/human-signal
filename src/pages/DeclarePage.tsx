@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { useI18n } from "../i18n/context";
+import type { Messages } from "../i18n/en";
 import { badgeSvg, inlineBadgeSvg } from "../lib/badge";
 import {
   type AiUse,
@@ -33,15 +35,18 @@ const EMPTY: DeclarationInput = {
   notes: "",
 };
 
+type Notice = "" | "key" | "key-fail" | "signed" | "sign-fail" | "png" | "clipboard";
+
 export function DeclarePage() {
   const { inspection } = useSession();
+  const { m } = useI18n();
   const [form, setForm] = useState<DeclarationInput>(EMPTY);
   const [seededFor, setSeededFor] = useState<string | null>(null);
   const [key, setKey] = useState<SigningKey | null>(null);
   const [signed, setSigned] = useState<HumanSignalDocument | null>(null);
   const [ackSecret, setAckSecret] = useState(false);
   const [busy, setBusy] = useState<"key" | "sign" | "png" | null>(null);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<Notice>("");
   const [copied, setCopied] = useState<"md" | "json" | null>(null);
   const [verify, setVerify] = useState<"unsigned" | "valid" | "invalid">("unsigned");
 
@@ -67,14 +72,14 @@ export function DeclarePage() {
       }
     : null;
 
-  const draft = useMemo(() => buildDocument(form, source), [form, source]);
+  const draft = useMemo(() => buildDocument(form, source, m.declaration), [form, source, m.declaration]);
   const signatureHolds =
     signed !== null && canonicalJson(signableDocument(signed)) === canonicalJson(signableDocument(draft));
   const document = signatureHolds && signed ? signed : draft;
-  const markdown = useMemo(() => declarationMarkdown(document), [document]);
+  const markdown = useMemo(() => declarationMarkdown(document, m.declaration), [document, m.declaration]);
   const json = useMemo(() => documentToJson(document), [document]);
-  const svg = useMemo(() => badgeSvg(document), [document]);
-  const inlineSvg = useMemo(() => inlineBadgeSvg(document), [document]);
+  const svg = useMemo(() => badgeSvg(document, m.declaration), [document, m.declaration]);
+  const inlineSvg = useMemo(() => inlineBadgeSvg(document, m.declaration), [document, m.declaration]);
   const ready = form.title.trim().length > 0 && form.artist.trim().length > 0;
 
   useEffect(() => {
@@ -101,9 +106,9 @@ export function DeclarePage() {
       setKey(next);
       setSigned(null);
       setAckSecret(false);
-      setNotice("Key created in this tab. It is not saved unless you download it.");
+      setNotice("key");
     } catch {
-      setNotice("This browser refused to create a signing key.");
+      setNotice("key-fail");
     } finally {
       setBusy(null);
     }
@@ -116,9 +121,9 @@ export function DeclarePage() {
     try {
       const next = await signDocument(draft, key);
       setSigned(next);
-      setNotice("Signed. The JSON below now includes the signature. Edit the form and it drops away.");
+      setNotice("signed");
     } catch {
-      setNotice("The document could not be signed.");
+      setNotice("sign-fail");
     } finally {
       setBusy(null);
     }
@@ -130,7 +135,7 @@ export function DeclarePage() {
       const blob = await svgToPngBlob(svg);
       downloadBlob(blob, fileSlug(document, "png"));
     } catch {
-      setNotice("PNG export failed. The SVG download still works.");
+      setNotice("png");
     } finally {
       setBusy(null);
     }
@@ -138,15 +143,11 @@ export function DeclarePage() {
 
   return (
     <article className="sheet">
-      <p className="kicker">Sheet 02 · Declare</p>
+      <p className="kicker">{m.declare.kicker}</p>
       <h1 id="declare-title" tabIndex={-1}>
-        Say what you know, in your own name.
+        {m.declare.title}
       </h1>
-      <p className="lede">
-        A Human-Made declaration is a statement you write. Human Signal turns it into a badge, a Markdown snippet,
-        and a JSON document. It does not check the statement. An optional signature shows the JSON was not edited
-        after you signed it. It does not prove who you are, and it does not prove a human performed the music.
-      </p>
+      <p className="lede">{m.declare.lede}</p>
 
       <div className="declare">
         <form
@@ -156,7 +157,7 @@ export function DeclarePage() {
           }}
         >
           <label htmlFor="decl-title">
-            Title
+            {m.declare.fieldTitle}
             <input
               id="decl-title"
               name="title"
@@ -167,7 +168,7 @@ export function DeclarePage() {
             />
           </label>
           <label htmlFor="decl-artist">
-            Artist
+            {m.declare.fieldArtist}
             <input
               id="decl-artist"
               name="artist"
@@ -178,7 +179,7 @@ export function DeclarePage() {
             />
           </label>
           <label htmlFor="decl-date">
-            Date
+            {m.declare.fieldDate}
             <input
               id="decl-date"
               name="date"
@@ -188,7 +189,7 @@ export function DeclarePage() {
             />
           </label>
           <label htmlFor="decl-name">
-            Your name
+            {m.declare.fieldName}
             <input
               id="decl-name"
               name="declarant"
@@ -199,7 +200,7 @@ export function DeclarePage() {
           </label>
 
           <fieldset>
-            <legend>What are you stating?</legend>
+            <legend>{m.declare.legend}</legend>
             <label className="choice" htmlFor="decl-ai-none">
               <input
                 id="decl-ai-none"
@@ -208,7 +209,7 @@ export function DeclarePage() {
                 checked={form.aiUse === "none"}
                 onChange={() => update("aiUse", "none" satisfies AiUse)}
               />
-              <span>No generative system produced this recording.</span>
+              <span>{m.declare.choiceNone}</span>
             </label>
             <label className="choice" htmlFor="decl-ai-assist">
               <input
@@ -218,14 +219,14 @@ export function DeclarePage() {
                 checked={form.aiUse === "assistance"}
                 onChange={() => update("aiUse", "assistance" satisfies AiUse)}
               />
-              <span>Generative tools assisted, and were not the sole output.</span>
+              <span>{m.declare.choiceAssist}</span>
             </label>
           </fieldset>
 
           {form.aiUse === "assistance" && (
             <>
               <label htmlFor="decl-tools">
-                Tools, separated by commas or lines
+                {m.declare.tools}
                 <textarea
                   id="decl-tools"
                   name="tools"
@@ -235,7 +236,7 @@ export function DeclarePage() {
                 />
               </label>
               <label htmlFor="decl-detail">
-                What they were used for
+                {m.declare.detail}
                 <textarea
                   id="decl-detail"
                   name="assistance"
@@ -248,7 +249,7 @@ export function DeclarePage() {
           )}
 
           <label htmlFor="decl-notes">
-            Notes <span className="optional">optional</span>
+            {m.declare.notes} <span className="optional">{m.declare.optional}</span>
             <textarea
               id="decl-notes"
               name="notes"
@@ -259,35 +260,35 @@ export function DeclarePage() {
           </label>
 
           <aside className="source-card">
-            <h2>Attached file</h2>
+            <h2>{m.declare.attached}</h2>
             {inspection ? (
               <>
                 <p>
                   {inspection.fileName}
-                  {inspection.origin === "fixture" ? " · demonstration tone" : ""}
+                  {inspection.origin === "fixture" ? m.declare.fixtureSuffix : ""}
                 </p>
                 <p className="hash">{inspection.sha256}</p>
               </>
             ) : (
-              <p>No file in this session. The declaration can still be written. It simply will not name a hash.</p>
+              <p>{m.declare.noFile}</p>
             )}
           </aside>
         </form>
 
         <div className="outputs">
-          <h2>Badge</h2>
+          <h2>{m.declare.badge}</h2>
           <div className="badge-frame" dangerouslySetInnerHTML={{ __html: inlineSvg }} />
           <div className="row-actions">
             <button type="button" className="button" disabled={!ready} onClick={() => downloadText(svg, fileSlug(document, "svg"), "image/svg+xml")}>
-              SVG
+              {m.declare.svg}
             </button>
             <button type="button" className="button" disabled={!ready || busy === "png"} onClick={() => void savePng()}>
-              {busy === "png" ? "Drawing…" : "PNG"}
+              {busy === "png" ? m.declare.drawing : m.declare.png}
             </button>
           </div>
 
-          <h2>Markdown</h2>
-          <textarea className="proof" readOnly value={markdown} aria-label="Markdown declaration" />
+          <h2>{m.declare.markdown}</h2>
+          <textarea className="proof" readOnly value={markdown} aria-label={m.declare.markdownLabel} />
           <div className="row-actions">
             <button
               type="button"
@@ -295,10 +296,10 @@ export function DeclarePage() {
               disabled={!ready}
               onClick={() => {
                 void copyText(markdown).then((ok) => setCopied(ok ? "md" : null));
-                if (!navigator.clipboard) setNotice("Select the Markdown above and copy it manually.");
+                if (!navigator.clipboard) setNotice("clipboard");
               }}
             >
-              {copied === "md" ? "Copied" : "Copy Markdown"}
+              {copied === "md" ? m.declare.copied : m.declare.copyMarkdown}
             </button>
             <button
               type="button"
@@ -306,12 +307,12 @@ export function DeclarePage() {
               disabled={!ready}
               onClick={() => downloadText(markdown, fileSlug(document, "md"), "text/markdown")}
             >
-              Download .md
+              {m.declare.downloadMd}
             </button>
           </div>
 
-          <h2>JSON</h2>
-          <textarea className="proof" readOnly value={json} aria-label="JSON declaration" spellCheck={false} />
+          <h2>{m.declare.json}</h2>
+          <textarea className="proof" readOnly value={json} aria-label={m.declare.jsonLabel} spellCheck={false} />
           <div className="row-actions">
             <button
               type="button"
@@ -321,7 +322,7 @@ export function DeclarePage() {
                 void copyText(json).then((ok) => setCopied(ok ? "json" : null));
               }}
             >
-              {copied === "json" ? "Copied" : "Copy JSON"}
+              {copied === "json" ? m.declare.copied : m.declare.copyJson}
             </button>
             <button
               type="button"
@@ -329,44 +330,31 @@ export function DeclarePage() {
               disabled={!ready}
               onClick={() => downloadText(json, fileSlug(document, "json"), "application/json")}
             >
-              Download .json
+              {m.declare.downloadJson}
             </button>
           </div>
-          {!ready && <p className="fine">Add a title and an artist to enable the downloads.</p>}
-          {signatureHolds && verify === "valid" && (
-            <p className="verify ok">Checked in this tab: the signature matches this document.</p>
-          )}
-          {signed && !signatureHolds && (
-            <p className="verify">The form changed, so the signature was set aside. Sign again if you want it.</p>
-          )}
+          {!ready && <p className="fine">{m.declare.needNames}</p>}
+          {signatureHolds && verify === "valid" && <p className="verify ok">{m.declare.verified}</p>}
+          {signed && !signatureHolds && <p className="verify">{m.declare.stale}</p>}
         </div>
       </div>
 
       <section className="sign-panel" aria-labelledby="sign-heading">
-        <h2 id="sign-heading">Optional signature</h2>
-        <p>
-          A signature freezes this JSON to a key you create here. Someone with the public key can see that the
-          fields were not edited later. The signature covers a canonical form — object keys sorted, signature
-          removed — not the exact bytes of the pretty-printed file. Reordering keys does not break it. Changing a
-          value does.
-        </p>
-        <p>
-          It does not prove your legal identity, unless that public key is already trusted for some other reason.
-          It does not prove a human performed the music. Human Signal never sends the key anywhere. Closing the tab
-          drops it unless you exported it.
-        </p>
+        <h2 id="sign-heading">{m.declare.signHeading}</h2>
+        <p>{m.declare.sign1}</p>
+        <p>{m.declare.sign2}</p>
         <div className="row-actions">
           <button type="button" className="button" onClick={() => void makeKey()} disabled={busy === "key"}>
-            {key ? "Create another key" : "Create a signing key"}
+            {key ? m.declare.newKey : m.declare.createKey}
           </button>
           <button type="button" className="button" onClick={() => void sign()} disabled={!key || !ready || busy === "sign"}>
-            {busy === "sign" ? "Signing…" : "Sign this declaration"}
+            {busy === "sign" ? m.declare.signing : m.declare.signButton}
           </button>
         </div>
         {key && (
           <div className="key-box">
             <p>
-              Public fingerprint <code>{key.fingerprint}</code>
+              {m.declare.fingerprint} <code>{key.fingerprint}</code>
             </p>
             <div className="row-actions">
               <button
@@ -376,7 +364,7 @@ export function DeclarePage() {
                   downloadText(JSON.stringify(key.publicKeyJwk, null, 2), "human-signal-public-key.json", "application/json")
                 }
               >
-                Download public key
+                {m.declare.downloadPublic}
               </button>
             </div>
             <label className="choice" htmlFor="ack-secret">
@@ -387,7 +375,7 @@ export function DeclarePage() {
                 checked={ackSecret}
                 onChange={(event) => setAckSecret(event.target.checked)}
               />
-              <span>I understand the private key file can sign any statement, and I will keep it off shared machines.</span>
+              <span>{m.declare.ack}</span>
             </label>
             <button
               type="button"
@@ -401,16 +389,35 @@ export function DeclarePage() {
                 )
               }
             >
-              Download private key
+              {m.declare.downloadPrivate}
             </button>
           </div>
         )}
         <p className="status" role="status">
-          {notice}
+          {noticeText(notice, m)}
         </p>
       </section>
     </article>
   );
+}
+
+function noticeText(notice: Notice, m: Messages): string {
+  switch (notice) {
+    case "key":
+      return m.declare.noticeKey;
+    case "key-fail":
+      return m.declare.noticeKeyFail;
+    case "signed":
+      return m.declare.noticeSigned;
+    case "sign-fail":
+      return m.declare.noticeSignFail;
+    case "png":
+      return m.declare.noticePng;
+    case "clipboard":
+      return m.declare.noticeClipboard;
+    default:
+      return "";
+  }
 }
 
 function fileSlug(document: HumanSignalDocument, extension: string): string {

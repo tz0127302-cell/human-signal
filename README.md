@@ -26,6 +26,10 @@ Tidal will start rejecting and removing tracks it decides are wholly AI-generate
 
 Human Signal is that look, and that statement. It is a browser-only toolkit. There is no account, no analytics, and no network call on the path that inspects a file or writes a declaration. The policy page is a reading list of ordinary links.
 
+The interface is in English and Simplified Chinese. A control in the header reads **English / 中文**. The choice is saved in this browser. On a first visit, a browser language starting with `zh` opens in Chinese.
+
+界面有英文和简体中文。页眉的 **English / 中文** 可以切换，选择会记在这个浏览器里。第一次打开时，如果浏览器语言以 `zh` 开头，默认是中文。截图见 `docs/images/zh-inspect.png`、`zh-sheet.png`、`zh-declare.png`、`zh-policy.png`。
+
 ## Features
 
 - Drop or choose an audio file (MP3, WAV, FLAC, M4A, Ogg, and whatever else the browser can decode). A button loads a short original test tone, and another downloads that tone as WAV, so the app ships with no copyrighted music.

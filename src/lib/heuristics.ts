@@ -279,137 +279,212 @@ function repetitionMeasure(samples: Float32Array, sampleRate: number): Repetitio
   };
 }
 
-const CAPPED =
-  " Spectrum and repetition use only the first 120 seconds. Peak, silence, clipping, and level use the whole file.";
+export interface SignalCopy {
+  silenceTitle: string;
+  silenceMostly: string;
+  silenceSome: string;
+  silenceLimit: string;
+  clippingTitle: string;
+  clippingNone: string;
+  clippingSome: string;
+  clippingLimit: string;
+  peakTitle: string;
+  peakReading: string;
+  peakLimit: string;
+  levelTitle: string;
+  levelValue: string;
+  levelSilent: string;
+  levelNone: string;
+  levelReading: string;
+  levelLimit: string;
+  repetitionTitle: string;
+  repetitionShortValue: string;
+  repetitionShortReading: string;
+  repetitionShortLimit: string;
+  repetitionWeakValue: string;
+  repetitionWeakReading: string;
+  repetitionWeakLimit: string;
+  repetitionFlatValue: string;
+  repetitionFlatReading: string;
+  repetitionFlatLimit: string;
+  repetitionStrong: string;
+  repetitionSomewhat: string;
+  repetitionValue: string;
+  repetitionReading: string;
+  repetitionLimit: string;
+  flatnessTitle: string;
+  flatnessEmptyValue: string;
+  flatnessEmptyReading: string;
+  flatnessEmptyLimit: string;
+  flatnessTonal: string;
+  flatnessMixed: string;
+  flatnessNoisy: string;
+  flatnessReading: string;
+  flatnessLimit: string;
+  cap: string;
+  numberLocale: string;
+}
 
-export function describe(metrics: Metrics): Signal[] {
+export const englishSignals: SignalCopy = {
+  silenceTitle: "Silence",
+  silenceMostly:
+    "{percent} of sample-frames sit under −60 dBFS on every channel. More of this file is quiet than not — a rest, a fade, room tone, or a file that is mostly empty.",
+  silenceSome:
+    "{percent} of sample-frames sit under −60 dBFS on every channel. The rest rises above that floor.",
+  silenceLimit:
+    "The threshold is ours (−60 dBFS), not a standard for authorship. Intentional rests, fade-outs, and field recordings all count as silence.",
+  clippingTitle: "Clipping",
+  clippingNone: "No decoded sample reaches within 1% of full scale.",
+  clippingSome: "{percent} of sample-frames reach within 1% of full scale on at least one channel.",
+  clippingLimit:
+    "Loud masters, intentional distortion, and some lossy decoders all pile samples against the ceiling. This is not a generator fingerprint.",
+  peakTitle: "Peak",
+  peakReading: "The loudest decoded sample, on any channel, is {db}.",
+  peakLimit: "Peak level is headroom in this decoded file. It says nothing about who composed the music.",
+  levelTitle: "Level",
+  levelValue: "{db} RMS",
+  levelSilent: "−∞ dBFS",
+  levelNone: "There is not enough energy to compare a peak with an average.",
+  levelReading:
+    "Average power of the mono mix is {rms}. The crest gap is {crest} dB: how far the true peak sits above that average.",
+  levelLimit:
+    "This is not ITU-R BS.1770 loudness. There is no K-weighting and no gate. Mastering and genre set these numbers. They are not an authorship test.",
+  repetitionTitle: "Repetition",
+  repetitionShortValue: "Too short",
+  repetitionShortReading:
+    "The excerpt is shorter than about a second and a half, which is too little time to look for a repeated loudness cycle.",
+  repetitionShortLimit:
+    "Loop-likeness here means the loudness envelope agrees with itself at some lag. It is a description of form.",
+  repetitionWeakValue: "{correlation} · no strong lag",
+  repetitionWeakReading:
+    "The strongest agreement in the loudness envelope is {correlation}. That is too low to treat any lag as a repeated shape.",
+  repetitionWeakLimit:
+    "A chorus, a drum loop, or an ostinato usually clears this by a wide margin. A low number is still not evidence about who made the recording.",
+  repetitionFlatValue: "Flat envelope",
+  repetitionFlatReading:
+    "The loudness envelope barely moves, so a loop search would only be measuring noise in the math. A held tone, a pad, or a heavily limited mix all look like this.",
+  repetitionFlatLimit: "A flat envelope is not evidence of a loop, and it is not evidence against one.",
+  repetitionStrong: "strongly",
+  repetitionSomewhat: "somewhat",
+  repetitionValue: "{correlation} · {lag} s",
+  repetitionReading:
+    "The loudness envelope agrees with itself most {agreement} about every {lag} seconds (correlation {correlation}).",
+  repetitionLimit:
+    "Choruses, drum loops, ostinatos, and bar-long production loops all do this. A high number describes form. It is not a probability that the track is AI-generated.",
+  flatnessTitle: "Spectral flatness",
+  flatnessEmptyValue: "—",
+  flatnessEmptyReading:
+    "Not enough energetic audio for a flatness reading. Frames under −60 dBFS are skipped, and each frame is 2,048 samples.",
+  flatnessEmptyLimit:
+    "Flatness compares a spectrum’s geometric mean with its arithmetic mean. Near 0 is tonal. Near 1 is noise-like. That is timbre, not authorship.",
+  flatnessTonal: "tonal, with energy concentrated in few partials",
+  flatnessMixed: "mixed, neither a pure tone nor hiss",
+  flatnessNoisy: "noise-like, with energy spread across the spectrum",
+  flatnessReading:
+    "Average spectral flatness is {value} across {frames} energetic frames: {character}. Zero would be a single tone. One would be equal energy in every bin.",
+  flatnessLimit:
+    "A noisy snare and a flute sit far apart on this number. Neither position is evidence about the author.",
+  cap: " Spectrum and repetition use only the first 120 seconds. Peak, silence, clipping, and level use the whole file.",
+  numberLocale: "en-US",
+};
+
+export function fill(template: string, vars: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (_, key: string) => String(vars[key] ?? ""));
+}
+
+export function describe(metrics: Metrics, copy: SignalCopy = englishSignals): Signal[] {
   if (metrics.sampleCount === 0) return [];
-  const cap = metrics.timbreCapped ? CAPPED : "";
-
+  const cap = metrics.timbreCapped ? copy.cap : "";
   const silence = metrics.silenceRatio;
   const clipping = metrics.clippingRatio;
-  const repetition = describeRepetition(metrics.repetition, cap);
-  const flatness = describeFlatness(metrics, cap);
-
   return [
     {
       id: "silence",
       index: "01",
-      title: "Silence",
+      title: copy.silenceTitle,
       value: formatPercent(silence),
-      reading:
-        silence > 0.5
-          ? `${formatPercent(silence)} of sample-frames sit under −60 dBFS on every channel. More of this file is quiet than not — a rest, a fade, room tone, or a file that is mostly empty.`
-          : `${formatPercent(silence)} of sample-frames sit under −60 dBFS on every channel. The rest rises above that floor.`,
-      limit:
-        "The threshold is ours (−60 dBFS), not a standard for authorship. Intentional rests, fade-outs, and field recordings all count as silence.",
+      reading: fill(silence > 0.5 ? copy.silenceMostly : copy.silenceSome, { percent: formatPercent(silence) }),
+      limit: copy.silenceLimit,
     },
     {
       id: "clipping",
       index: "02",
-      title: "Clipping",
+      title: copy.clippingTitle,
       value: formatPercent(clipping),
-      reading:
-        clipping === 0
-          ? "No decoded sample reaches within 1% of full scale."
-          : `${formatPercent(clipping)} of sample-frames reach within 1% of full scale on at least one channel.`,
-      limit:
-        "Loud masters, intentional distortion, and some lossy decoders all pile samples against the ceiling. This is not a generator fingerprint.",
+      reading: clipping === 0 ? copy.clippingNone : fill(copy.clippingSome, { percent: formatPercent(clipping) }),
+      limit: copy.clippingLimit,
     },
     {
       id: "peak",
       index: "03",
-      title: "Peak",
+      title: copy.peakTitle,
       value: formatDb(metrics.peakDbfs),
-      reading: `The loudest decoded sample, on any channel, is ${formatDb(metrics.peakDbfs)}.`,
-      limit: "Peak level is headroom in this decoded file. It says nothing about who composed the music.",
+      reading: fill(copy.peakReading, { db: formatDb(metrics.peakDbfs) }),
+      limit: copy.peakLimit,
     },
     {
       id: "level",
       index: "04",
-      title: "Level",
-      value: metrics.rmsDbfs === null ? "−∞ dBFS" : `${formatDb(metrics.rmsDbfs)} RMS`,
+      title: copy.levelTitle,
+      value: metrics.rmsDbfs === null ? copy.levelSilent : fill(copy.levelValue, { db: formatDb(metrics.rmsDbfs) }),
       reading:
         metrics.crestDb === null
-          ? "There is not enough energy to compare a peak with an average."
-          : `Average power of the mono mix is ${formatDb(metrics.rmsDbfs)}. The crest gap is ${metrics.crestDb.toFixed(1).replace("-", "−")} dB: how far the true peak sits above that average.`,
-      limit:
-        "This is not ITU-R BS.1770 loudness. There is no K-weighting and no gate. Mastering and genre set these numbers. They are not an authorship test.",
+          ? copy.levelNone
+          : fill(copy.levelReading, {
+              rms: formatDb(metrics.rmsDbfs),
+              crest: metrics.crestDb.toFixed(1).replace("-", "−"),
+            }),
+      limit: copy.levelLimit,
     },
-    repetition,
-    flatness,
+    describeRepetition(metrics.repetition, copy, cap),
+    describeFlatness(metrics, copy, cap),
   ];
 }
 
-function describeRepetition(repetition: RepetitionMeasure, cap: string): Signal {
+function describeRepetition(repetition: RepetitionMeasure, copy: SignalCopy, cap: string): Signal {
+  const base = { id: "repetition", index: "05", title: copy.repetitionTitle };
   if (repetition.note === "too-short") {
-    return {
-      id: "repetition",
-      index: "05",
-      title: "Repetition",
-      value: "Too short",
-      reading:
-        "The excerpt is shorter than about a second and a half, which is too little time to look for a repeated loudness cycle.",
-      limit: `Loop-likeness here means the loudness envelope agrees with itself at some lag. It is a description of form.${cap}`,
-    };
+    return { ...base, value: copy.repetitionShortValue, reading: copy.repetitionShortReading, limit: copy.repetitionShortLimit + cap };
   }
   if (repetition.note === "weak") {
-    const correlation = repetition.correlation ?? 0;
+    const correlation = (repetition.correlation ?? 0).toFixed(2);
     return {
-      id: "repetition",
-      index: "05",
-      title: "Repetition",
-      value: `${correlation.toFixed(2)} · no strong lag`,
-      reading: `The strongest agreement in the loudness envelope is ${correlation.toFixed(2)}. That is too low to treat any lag as a repeated shape.`,
-      limit: `A chorus, a drum loop, or an ostinato usually clears this by a wide margin. A low number is still not evidence about who made the recording.${cap}`,
+      ...base,
+      value: fill(copy.repetitionWeakValue, { correlation }),
+      reading: fill(copy.repetitionWeakReading, { correlation }),
+      limit: copy.repetitionWeakLimit + cap,
     };
   }
   if (repetition.note === "flat-envelope") {
-    return {
-      id: "repetition",
-      index: "05",
-      title: "Repetition",
-      value: "Flat envelope",
-      reading:
-        "The loudness envelope barely moves, so a loop search would only be measuring noise in the math. A held tone, a pad, or a heavily limited mix all look like this.",
-      limit: `A flat envelope is not evidence of a loop, and it is not evidence against one.${cap}`,
-    };
+    return { ...base, value: copy.repetitionFlatValue, reading: copy.repetitionFlatReading, limit: copy.repetitionFlatLimit + cap };
   }
-  const correlation = repetition.correlation ?? 0;
-  const lag = repetition.lagSeconds ?? 0;
-  const agreement = correlation >= 0.75 ? "strongly" : "somewhat";
+  const correlation = (repetition.correlation ?? 0).toFixed(2);
+  const lag = (repetition.lagSeconds ?? 0).toFixed(2);
+  const agreement = (repetition.correlation ?? 0) >= 0.75 ? copy.repetitionStrong : copy.repetitionSomewhat;
   return {
-    id: "repetition",
-    index: "05",
-    title: "Repetition",
-    value: `${correlation.toFixed(2)} · ${lag.toFixed(2)} s`,
-    reading: `The loudness envelope agrees with itself most ${agreement} about every ${lag.toFixed(2)} seconds (correlation ${correlation.toFixed(2)}).`,
-    limit: `Choruses, drum loops, ostinatos, and bar-long production loops all do this. A high number describes form. It is not a probability that the track is AI-generated.${cap}`,
+    ...base,
+    value: fill(copy.repetitionValue, { correlation, lag }),
+    reading: fill(copy.repetitionReading, { agreement, lag, correlation }),
+    limit: copy.repetitionLimit + cap,
   };
 }
 
-function describeFlatness(metrics: Metrics, cap: string): Signal {
+function describeFlatness(metrics: Metrics, copy: SignalCopy, cap: string): Signal {
+  const base = { id: "flatness", index: "06", title: copy.flatnessTitle };
   const value = metrics.spectralFlatness;
   if (value === null) {
-    return {
-      id: "flatness",
-      index: "06",
-      title: "Spectral flatness",
-      value: "—",
-      reading:
-        "Not enough energetic audio for a flatness reading. Frames under −60 dBFS are skipped, and each frame is 2,048 samples.",
-      limit: `Flatness compares a spectrum’s geometric mean with its arithmetic mean. Near 0 is tonal. Near 1 is noise-like. That is timbre, not authorship.${cap}`,
-    };
+    return { ...base, value: copy.flatnessEmptyValue, reading: copy.flatnessEmptyReading, limit: copy.flatnessEmptyLimit + cap };
   }
-  const character =
-    value < 0.15 ? "tonal, with energy concentrated in few partials" : value < 0.45 ? "mixed, neither a pure tone nor hiss" : "noise-like, with energy spread across the spectrum";
+  const character = value < 0.15 ? copy.flatnessTonal : value < 0.45 ? copy.flatnessMixed : copy.flatnessNoisy;
   const shown = value < 0.001 ? "< 0.001" : value.toFixed(3);
   return {
-    id: "flatness",
-    index: "06",
-    title: "Spectral flatness",
+    ...base,
     value: shown,
-    reading: `Average spectral flatness is ${shown} across ${metrics.flatnessFrames.toLocaleString("en-US")} energetic frames: ${character}. Zero would be a single tone. One would be equal energy in every bin.`,
-    limit: `A noisy snare and a flute sit far apart on this number. Neither position is evidence about the author.${cap}`,
+    reading: fill(copy.flatnessReading, {
+      value: shown,
+      frames: metrics.flatnessFrames.toLocaleString(copy.numberLocale),
+      character,
+    }),
+    limit: copy.flatnessLimit + cap,
   };
 }

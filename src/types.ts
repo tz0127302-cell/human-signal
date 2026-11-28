@@ -1,5 +1,5 @@
-import type { Signal } from "./lib/heuristics";
-import type { AudioTag, TagFlag } from "./lib/metadata";
+import type { Metrics } from "./lib/heuristics";
+import type { AudioTag, ContainerNote, TagFlag } from "./lib/metadata";
 import type { SpectrogramData } from "./lib/spectrogram";
 
 export interface PlaybackAudio {
@@ -21,10 +21,10 @@ export interface Inspection {
   bitDepth: number | null;
   tags: AudioTag[];
   flags: TagFlag[];
-  containerNotes: string[];
+  containerNotes: ContainerNote[];
   decoded: boolean;
-  decodeError: string | null;
-  signals: Signal[];
+  decodeError: "undecodable" | null;
+  metrics: Metrics | null;
   timbreCapped: boolean;
   peaks: number[];
   spectrogram: SpectrogramData | null;

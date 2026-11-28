@@ -3,6 +3,7 @@ import { Shell } from "./components/Shell";
 import { DeclarePage } from "./pages/DeclarePage";
 import { InspectPage } from "./pages/InspectPage";
 import { PolicyPage } from "./pages/PolicyPage";
+import { useI18n } from "./i18n/context";
 import { useSession } from "./state";
 import type { RouteId } from "./types";
 
@@ -13,14 +14,9 @@ function routeFromHash(hash: string): RouteId {
   return "inspect";
 }
 
-const TITLES: Record<RouteId, string> = {
-  inspect: "Inspect — Human Signal",
-  declare: "Declare — Human Signal",
-  policy: "The policy — Human Signal",
-};
-
 export function App() {
   const { theme, setTheme } = useSession();
+  const { m, locale } = useI18n();
   const [route, setRoute] = useState<RouteId>(() => routeFromHash(window.location.hash));
   const skipFirstFocus = useRef(true);
 
@@ -31,13 +27,13 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    document.title = TITLES[route];
+    document.title = m.chrome.titles[route];
     if (skipFirstFocus.current) {
       skipFirstFocus.current = false;
       return;
     }
     document.getElementById(`${route}-title`)?.focus();
-  }, [route]);
+  }, [route, locale, m]);
 
   return (
     <Shell route={route} theme={theme} onTheme={setTheme}>

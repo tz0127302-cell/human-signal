@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import type { SpectrogramData } from "../lib/spectrogram";
 import type { ThemeName } from "../types";
 
-export function Spectrogram({ data, theme }: { data: SpectrogramData; theme: ThemeName }) {
+export function Spectrogram({ data, theme, label }: { data: SpectrogramData; theme: ThemeName; label: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -71,7 +71,7 @@ export function Spectrogram({ data, theme }: { data: SpectrogramData; theme: The
       ref={ref}
       className="plot spec"
       role="img"
-      aria-label={`Spectrogram. Time runs left to right for ${data.duration.toFixed(1)} seconds. Frequency is logarithmic, from about 40 hertz at the bottom to ${Math.round(data.nyquist).toLocaleString("en-US")} hertz at the top. Darker ink means more energy.`}
+      aria-label={label}
     />
   );
 }

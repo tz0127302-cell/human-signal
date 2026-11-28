@@ -173,6 +173,45 @@ h1:focus-visible {
 
 .mast-meta p { margin: 0; }
 
+.mast-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.35rem 0.8rem;
+  align-items: center;
+  margin-top: 0.25rem;
+}
+
+.lang {
+  display: inline-flex;
+  border: 1px solid var(--rule);
+}
+
+.lang button {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  background: transparent;
+  color: var(--ink);
+  border: 0;
+  min-height: 44px;
+  padding: 0.35rem 0.7rem;
+  cursor: pointer;
+}
+
+.lang button + button { border-left: 1px solid var(--rule); }
+
+.lang button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+:root[lang="zh-Hans"] {
+  --display: "Fraunces", "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "Noto Serif SC", "PMingLiU", "SimSun", "WenQuanYi Micro Hei", "Droid Sans Fallback", serif;
+  --text: "Newsreader", "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "Noto Serif SC", "PMingLiU", "SimSun", "WenQuanYi Micro Hei", "Droid Sans Fallback", serif;
+  --mono: "IBM Plex Mono", "Noto Sans Mono CJK SC", "Sarasa Mono SC", "WenQuanYi Micro Hei Mono", ui-monospace, monospace;
+}
+
 .nav {
   grid-column: 1 / -1;
   display: flex;
@@ -689,6 +728,7 @@ code {
   .page { width: min(100% - 1.4rem, var(--page)); }
   .mast { grid-template-columns: 1fr; }
   .mast-meta { text-align: left; }
+  .mast-tools { justify-content: flex-start; }
   .signals, .declare { grid-template-columns: 1fr; }
   .facts { grid-template-columns: 1fr; gap: 0.1rem 0; }
   .facts dt { padding-top: 0.55rem; }

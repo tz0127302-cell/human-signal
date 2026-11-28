@@ -1,12 +1,9 @@
 import type { ReactNode } from "react";
-import { removalCountdown } from "../lib/dates";
+import { countdownLine } from "../i18n/display";
+import { useI18n } from "../i18n/context";
+import type { Locale } from "../i18n/locale";
+import { daysUntilTidalRemoval } from "../lib/dates";
 import type { RouteId, ThemeName } from "../types";
-
-const LINKS: { id: RouteId; href: string; label: string }[] = [
-  { id: "inspect", href: "#/inspect", label: "Inspect" },
-  { id: "declare", href: "#/declare", label: "Declare" },
-  { id: "policy", href: "#/policy", label: "The policy" },
-];
 
 export function Shell({
   route,
@@ -19,12 +16,18 @@ export function Shell({
   onTheme: (theme: ThemeName) => void;
   children: ReactNode;
 }) {
+  const { m, locale, chooseLocale } = useI18n();
+  const links: { id: RouteId; href: string; label: string }[] = [
+    { id: "inspect", href: "#/inspect", label: m.chrome.inspect },
+    { id: "declare", href: "#/declare", label: m.chrome.declare },
+    { id: "policy", href: "#/policy", label: m.chrome.policy },
+  ];
   return (
     <>
       <a className="skip" href="#content">
-        Skip to content
+        {m.chrome.skip}
       </a>
-      <p className="spine">Human Signal · not a detector</p>
+      <p className="spine">{m.chrome.spine}</p>
       <div className="page">
         <header className="mast">
           <div className="mast-title">
@@ -32,22 +35,28 @@ export function Shell({
               <Mark />
               <span>Human Signal</span>
             </a>
-            <p className="tagline">A transparency sheet for a file you already have.</p>
+            <p className="tagline">{m.chrome.tagline}</p>
           </div>
           <div className="mast-meta">
-            <p>Vol. 01 · Before the removal</p>
-            <p>{removalCountdown()}</p>
-            <button
-              type="button"
-              className="text-button"
-              aria-pressed={theme === "night"}
-              onClick={() => onTheme(theme === "night" ? "paper" : "night")}
-            >
-              {theme === "night" ? "Paper" : "Night proof"}
-            </button>
+            <p>{m.chrome.volume}</p>
+            <p>{countdownLine(daysUntilTidalRemoval(), m)}</p>
+            <div className="mast-tools">
+              <div className="lang" role="group" aria-label={m.chrome.languageLabel}>
+                <LocaleButton current={locale} value="en" label={m.localeEn} onChoose={chooseLocale} />
+                <LocaleButton current={locale} value="zh-Hans" label={m.localeZh} onChoose={chooseLocale} />
+              </div>
+              <button
+                type="button"
+                className="text-button"
+                aria-pressed={theme === "night"}
+                onClick={() => onTheme(theme === "night" ? "paper" : "night")}
+              >
+                {theme === "night" ? m.chrome.paper : m.chrome.night}
+              </button>
+            </div>
           </div>
-          <nav className="nav" aria-label="Primary">
-            {LINKS.map((link) => (
+          <nav className="nav" aria-label={m.chrome.navLabel}>
+            {links.map((link) => (
               <a key={link.id} href={link.href} aria-current={route === link.id ? "page" : undefined}>
                 {link.label}
               </a>
@@ -58,16 +67,29 @@ export function Shell({
           {children}
         </main>
         <footer className="colophon">
-          <p>
-            No audio leaves this browser. There is no account, no detector score, and no certificate of humanity.
-          </p>
-          <p>
-            Set in Fraunces, Newsreader, and IBM Plex Mono. Measurements are ordinary signal math with the limits
-            printed beside them. MIT license.
-          </p>
+          <p>{m.chrome.colophon1}</p>
+          <p>{m.chrome.colophon2}</p>
         </footer>
       </div>
     </>
+  );
+}
+
+function LocaleButton({
+  current,
+  value,
+  label,
+  onChoose,
+}: {
+  current: Locale;
+  value: Locale;
+  label: string;
+  onChoose: (locale: Locale) => void;
+}) {
+  return (
+    <button type="button" aria-pressed={current === value} onClick={() => onChoose(value)}>
+      {label}
+    </button>
   );
 }
 

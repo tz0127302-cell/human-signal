@@ -5,11 +5,16 @@ import { toArrayBuffer } from "../lib/bytes";
 import { copyText, downloadBlob } from "../lib/download";
 import { buildFixture } from "../lib/fixture";
 import { formatBytes, formatDuration, formatSampleRate, sha256Groups } from "../lib/format";
+import { describe, fill } from "../lib/heuristics";
+import { displayMatch, displayTagLabel, noteText } from "../i18n/display";
+import { useI18n } from "../i18n/context";
 import { useSession } from "../state";
 
 export function InspectPage({ active }: { active: boolean }) {
   const session = useSession();
+  const { m } = useI18n();
   const { inspection } = session;
+  const signals = inspection?.metrics ? describe(inspection.metrics, m.signals) : [];
   const [over, setOver] = useState(false);
   const [copied, setCopied] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -97,16 +102,12 @@ export function InspectPage({ active }: { active: boolean }) {
 
   return (
     <article className="sheet">
-      <p className="kicker">Sheet 01 · Inspect</p>
+      <p className="kicker">{m.inspect.kicker}</p>
       <h1 id="inspect-title" tabIndex={-1}>
-        Lay the file on the glass.
+        {m.inspect.title}
       </h1>
-      <p className="lede">
-        Human Signal reads an audio file in this browser and writes down what the bytes and the samples will
-        support: duration, level, a picture of the spectrum, the tags someone saved, and a few plain measurements.
-        It will not tell you whether a person made the music.
-      </p>
-      <p className="honesty">There is no detector here. Every number has a limit printed under it.</p>
+      <p className="lede">{m.inspect.lede}</p>
+      <p className="honesty">{m.inspect.honesty}</p>
 
       <div
         className={over ? "drop is-hot" : "drop"}
@@ -134,15 +135,15 @@ export function InspectPage({ active }: { active: boolean }) {
           }}
         />
         <label htmlFor="audio-file">
-          <span className="drop-kicker">Local file</span>
-          <span className="drop-title">Drop audio here, or choose a file</span>
-          <span className="drop-sub">MP3, WAV, FLAC, M4A, Ogg — whatever this browser can decode. Nothing is uploaded.</span>
+          <span className="drop-kicker">{m.inspect.localFile}</span>
+          <span className="drop-title">{m.inspect.dropTitle}</span>
+          <span className="drop-sub">{m.inspect.dropSub}</span>
         </label>
       </div>
 
       <div className="row-actions">
         <button type="button" className="button" onClick={() => void session.inspectFixture()}>
-          Load the test tone
+          {m.inspect.loadTone}
         </button>
         <button
           type="button"
@@ -152,45 +153,41 @@ export function InspectPage({ active }: { active: boolean }) {
             downloadBlob(new Blob([toArrayBuffer(fixture.bytes)], { type: "audio/wav" }), fixture.name);
           }}
         >
-          Download the tone (WAV)
+          {m.inspect.downloadTone}
         </button>
       </div>
-      <p className="fine">
-        The test tone is a three-second sine chord synthesized in this page. It is an original fixture, not a song,
-        and the sheet it produces is not evidence of anything except the tone.
-      </p>
+      <p className="fine">{m.inspect.toneFine}</p>
 
       <p className="status" role="status">
-        {session.status === "working" ? "Reading the file in this tab. Nothing is uploaded." : ""}
-        {session.status === "error" ? session.error : ""}
+        {session.status === "working" ? m.inspect.working : ""}
+        {session.status === "error" ? m.inspect.readFailed : ""}
       </p>
 
       {inspection && (
         <div className="report">
           {inspection.origin === "fixture" && (
-            <p className="fixture-note">
-              Demonstration tone. The tags say “Synthetic fixture” because this page wrote them. Readings below
-              describe that tone only.
-            </p>
+            <p className="fixture-note">{m.inspect.fixtureNote}</p>
           )}
 
           <section aria-labelledby="file-heading">
-            <h2 id="file-heading">The file</h2>
+            <h2 id="file-heading">{m.inspect.fileHeading}</h2>
             <dl className="facts">
-              <dt>Name</dt>
+              <dt>{m.inspect.name}</dt>
               <dd>{inspection.fileName}</dd>
-              <dt>Format</dt>
-              <dd>{inspection.formatLabel}</dd>
-              <dt>Size</dt>
+              <dt>{m.inspect.format}</dt>
+              <dd>{inspection.formatId === "unknown" ? m.inspect.unknownFormat : inspection.formatLabel}</dd>
+              <dt>{m.inspect.size}</dt>
               <dd>{formatBytes(inspection.byteLength)}</dd>
-              <dt>Duration</dt>
+              <dt>{m.inspect.duration}</dt>
               <dd>{formatDuration(inspection.durationSeconds)}</dd>
-              <dt>Sample rate</dt>
+              <dt>{m.inspect.sampleRate}</dt>
               <dd>{formatSampleRate(inspection.sampleRate)}</dd>
-              <dt>Channels</dt>
-              <dd>{inspection.channels === null ? "—" : inspection.channels === 1 ? "1 · mono" : `${inspection.channels}`}</dd>
-              <dt>Bit depth</dt>
-              <dd>{inspection.bitDepth ? `${inspection.bitDepth}-bit in the container` : "Not in a header we read"}</dd>
+              <dt>{m.inspect.channels}</dt>
+              <dd>{inspection.channels === null ? "—" : inspection.channels === 1 ? m.inspect.mono : `${inspection.channels}`}</dd>
+              <dt>{m.inspect.bitDepth}</dt>
+              <dd>
+                {inspection.bitDepth ? fill(m.inspect.bitDepthValue, { bits: inspection.bitDepth }) : m.inspect.bitDepthMissing}
+              </dd>
               <dt>SHA-256</dt>
               <dd className="hash">
                 <span>{sha256Groups(inspection.sha256)}</span>
@@ -201,83 +198,84 @@ export function InspectPage({ active }: { active: boolean }) {
                     void copyText(inspection.sha256).then(setCopied);
                   }}
                 >
-                  {copied ? "Copied" : "Copy"}
+                  {copied ? m.inspect.copied : m.inspect.copy}
                 </button>
               </dd>
             </dl>
             {inspection.containerNotes.length > 0 && (
               <ul className="notes">
                 {inspection.containerNotes.map((note) => (
-                  <li key={note}>{note}</li>
+                  <li key={note.code + ("version" in note ? String(note.version) : "")}>{noteText(note, m)}</li>
                 ))}
               </ul>
             )}
-            {inspection.decodeError && <p className="callout">{inspection.decodeError}</p>}
+            {inspection.decodeError && <p className="callout">{m.inspect.undecodable}</p>}
           </section>
 
           {inspection.decoded && inspection.playback && (
             <section aria-labelledby="picture-heading">
               <div className="section-head">
-                <h2 id="picture-heading">Picture</h2>
+                <h2 id="picture-heading">{m.inspect.picture}</h2>
                 <button type="button" className="button" aria-pressed={playing} onClick={() => void togglePlay()}>
-                  {playing ? "Stop" : "Play decoded audio"}
+                  {playing ? m.inspect.stop : m.inspect.play}
                 </button>
               </div>
-              <Waveform peaks={inspection.peaks} progress={progress} theme={session.theme} />
+              <Waveform peaks={inspection.peaks} progress={progress} theme={session.theme} label={m.inspect.waveformLabel} />
               <div className="axis" aria-hidden="true">
                 <span>0:00</span>
                 <span>{formatDuration(inspection.durationSeconds)}</span>
               </div>
               {inspection.spectrogram && (
                 <>
-                  <Spectrogram data={inspection.spectrogram} theme={session.theme} />
+                  <Spectrogram
+                    data={inspection.spectrogram}
+                    theme={session.theme}
+                    label={fill(m.inspect.spectrogramLabel, {
+                      duration: inspection.spectrogram.duration.toFixed(1),
+                      nyquist: Math.round(inspection.spectrogram.nyquist).toLocaleString(m.signals.numberLocale),
+                    })}
+                  />
                   <div className="axis" aria-hidden="true">
-                    <span>~40 Hz</span>
+                    <span>{m.inspect.hzLow}</span>
                     <span>
-                      {Math.round(inspection.spectrogram.nyquist).toLocaleString("en-US")} Hz ·{" "}
-                      {inspection.timbreCapped ? "first 120 s" : formatDuration(inspection.spectrogram.duration)}
+                      {fill(m.inspect.hzHigh, {
+                        nyquist: Math.round(inspection.spectrogram.nyquist).toLocaleString(m.signals.numberLocale),
+                        span: inspection.timbreCapped ? m.inspect.firstWindow : formatDuration(inspection.spectrogram.duration),
+                      })}
                     </span>
                   </div>
                 </>
               )}
               <p className="caption">
-                The waveform is the loudest sample in each slice, any channel. The spectrogram is a short-time
-                magnitude picture of the mono mix, darker where there is more energy, with frequency on a log scale
-                from about 40 Hz so a low tone is not crushed against the floor. Contrast is stretched so a quiet
-                file still shows a shape. {inspection.timbreCapped ? "The picture uses the first 120 seconds." : "The picture uses the whole file."}
+                {m.inspect.caption} {inspection.timbreCapped ? m.inspect.captionCapped : m.inspect.captionFull}
               </p>
             </section>
           )}
 
           <section aria-labelledby="tags-heading">
-            <h2 id="tags-heading">Tags</h2>
+            <h2 id="tags-heading">{m.inspect.tagsHeading}</h2>
             {inspection.flags.length > 0 ? (
               <ul className="flags">
                 {inspection.flags.map((flag) => (
                   <li key={`${flag.id}:${flag.matched}:${flag.value}`}>
-                    <span className="stamp">String match</span>
+                    <span className="stamp">{m.inspect.stamp}</span>
                     <p className="flag-key">
-                      {flag.label} <span>· {flag.id}</span>
+                      {displayTagLabel(flag.label, m)} <span>· {flag.id}</span>
                     </p>
                     <p className="flag-value">{flag.value}</p>
-                    <p className="fine">
-                      The text matches “{flag.matched}”. Whoever wrote the tag chose those words. The audio is not
-                      scored.
-                    </p>
+                    <p className="fine">{fill(m.inspect.flagNote, { matched: displayMatch(flag.matched, m) })}</p>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p>
-                No common generator name, and no phrase like “AI generated”, turned up in the tags we could read.
-              </p>
+              <p>{m.inspect.noFlags}</p>
             )}
             {inspection.tags.length > 0 ? (
               <dl className="facts tags">
                 {inspection.tags.map((tag) => (
                   <span className="tag-row" key={`${tag.id}:${tag.value}`}>
                     <dt>
-                      {tag.label}
+                      {displayTagLabel(tag.label, m)}
                       <span className="tag-id">{tag.id}</span>
                     </dt>
                     <dd>{tag.value}</dd>
@@ -285,30 +283,22 @@ export function InspectPage({ active }: { active: boolean }) {
                 ))}
               </dl>
             ) : (
-              <p className="fine">
-                No text tags in the ID3, Vorbis or Opus comments, MP4 ilst, WAVE INFO, or AIFF text chunks we read.
-              </p>
+              <p className="fine">{m.inspect.noTags}</p>
             )}
             <p className="limit">
-              <span>Limit</span>
-              A missing tag does not mean a human made the track. A present tag does not prove a model did. Tags are
-              written by exporters and are easy to edit. Short product names can also collide with ordinary words;
-              the stamp means “these letters matched”, nothing more.
+              <span>{m.inspect.tagLimitLabel}</span>
+              {m.inspect.tagLimit}
             </p>
           </section>
 
           <section aria-labelledby="signals-heading">
-            <h2 id="signals-heading">Signals</h2>
-            <p>
-              Six measurements. Silence and clipping look at every channel. Level uses a mono average. Repetition
-              compares the loudness envelope with itself. Spectral flatness says whether energy is concentrated or
-              spread out. None of them is a vote.
-            </p>
-            {inspection.signals.length === 0 ? (
-              <p className="callout">No sample data, so there are no signals. The file facts above are all this sheet can say.</p>
+            <h2 id="signals-heading">{m.inspect.signalsHeading}</h2>
+            <p>{m.inspect.signalsIntro}</p>
+            {signals.length === 0 ? (
+              <p className="callout">{m.inspect.noSignals}</p>
             ) : (
               <ol className="signals">
-                {inspection.signals.map((signal) => (
+                {signals.map((signal) => (
                   <li key={signal.id} className="signal">
                     <header>
                       <span className="num">{signal.index}</span>
@@ -317,7 +307,7 @@ export function InspectPage({ active }: { active: boolean }) {
                     </header>
                     <p>{signal.reading}</p>
                     <p className="limit">
-                      <span>Limit</span>
+                      <span>{m.inspect.limitLabel}</span>
                       {signal.limit}
                     </p>
                   </li>
@@ -325,27 +315,15 @@ export function InspectPage({ active }: { active: boolean }) {
               </ol>
             )}
             <details className="method">
-              <summary>How these numbers are made</summary>
-              <p>
-                Decoding uses the browser’s built-in audio decoder. Peak is the maximum absolute sample on any
-                channel, in dBFS. Silence is the share of sample-frames where every channel is under −60 dBFS.
-                Clipping is the share at or above 0.99. RMS is the root-mean-square of the mono average, also in
-                dBFS — not ITU-R BS.1770 loudness. Crest is the gap between that RMS and the true peak.
-              </p>
-              <p>
-                Spectral flatness is the geometric mean of an FFT magnitude divided by the arithmetic mean, averaged
-                over 2,048-sample Hann frames that rise above the silence floor, skipping DC. Repetition is the
-                best normalized correlation of a 20 ms loudness envelope, searching lags from 0.4 seconds to half
-                the excerpt (at most 16 seconds). A flat envelope is reported as flat, because the correlation would
-                be meaningless. Spectrum, flatness, and repetition stop at 120 seconds; the level numbers use the
-                whole file.
-              </p>
+              <summary>{m.inspect.methodSummary}</summary>
+              <p>{m.inspect.method1}</p>
+              <p>{m.inspect.method2}</p>
             </details>
           </section>
 
           <p className="next">
             <a className="button" href="#/declare">
-              Write a declaration for this file
+              {m.inspect.next}
             </a>
           </p>
         </div>

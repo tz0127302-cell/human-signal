@@ -20,6 +20,13 @@
         document.documentElement.dataset.theme = theme;
         var meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute("content", theme === "night" ? "#16130f" : "#f2eadb");
+        var savedLocale = localStorage.getItem("human-signal-locale");
+        var locale = savedLocale === "en" || savedLocale === "zh-Hans" ? savedLocale : null;
+        if (!locale) {
+          var primary = navigator.language || (navigator.languages && navigator.languages[0]) || "en";
+          locale = String(primary).toLowerCase().indexOf("zh") === 0 ? "zh-Hans" : "en";
+        }
+        document.documentElement.lang = locale;
       } catch (e) {}
     </script>
   </head>
