@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Human Signal is a browser-only transparency sheet for audio files: measurements, metadata, and a human-made self-attestation. It does not detect or certify AI-generated music."
+    />
+    <meta name="theme-color" content="#f2eadb" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Human Signal — a transparency sheet, not a detector</title>
+    <link rel="icon" href="%BASE_URL%favicon.svg" type="image/svg+xml" />
+    <script>
+      try {
+        var theme = localStorage.getItem("human-signal-theme");
+        if (theme !== "paper" && theme !== "night") {
+          theme = matchMedia("(prefers-color-scheme: dark)").matches ? "night" : "paper";
+        }
+        document.documentElement.dataset.theme = theme;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", theme === "night" ? "#16130f" : "#f2eadb");
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
