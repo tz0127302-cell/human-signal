@@ -5,10 +5,12 @@ export function Waveform({
   peaks,
   progress,
   theme,
+  label,
 }: {
   peaks: number[];
   progress: number;
   theme: ThemeName;
+  label: string;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
@@ -80,7 +82,7 @@ export function Waveform({
       ref={ref}
       className="plot"
       role="img"
-      aria-label="Waveform. Louder passages rise farther from the center line."
+      aria-label={label}
     />
   );
 }

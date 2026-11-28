@@ -15,12 +15,25 @@ export interface TagFlag {
   matched: string;
 }
 
+export type ContainerNote =
+  | { code: "metadata-partial" }
+  | { code: "id3-header"; version: number; bytes: number }
+  | { code: "id3-unsupported"; version: number }
+  | { code: "id3-unsync" }
+  | { code: "id3v1" }
+  | { code: "flac-truncated" }
+  | { code: "opus" }
+  | { code: "vorbis" }
+  | { code: "ogg-none" }
+  | { code: "mp4-none" }
+  | { code: "aiff" };
+
 export interface ContainerInfo {
   formatId: AudioFormatId;
   formatLabel: string;
   tags: AudioTag[];
   flags: TagFlag[];
-  notes: string[];
+  notes: ContainerNote[];
   sampleRate: number | null;
   channels: number | null;
   bitDepth: number | null;
@@ -181,7 +194,7 @@ export function readContainer(bytes: Uint8Array, fileName = "", mediaType = ""):
     if (formatId === "aiff") parseAiff(bytes, info);
     parseId3v1(bytes, info);
   } catch {
-    info.notes.push("A metadata block could not be read. The rest of the file was still inspected.");
+    info.notes.push({ code: "metadata-partial" });
   }
 
   info.flags = flagTags(info.tags);
@@ -223,14 +236,14 @@ function parseId3v2(bytes: Uint8Array, info: ContainerInfo): void {
   const flags = bytes[5];
   const tagSize = readSynchsafe(bytes, 6);
   const tagEnd = Math.min(bytes.length, 10 + tagSize);
-  info.notes.push(`ID3v2.${version} header, ${tagSize.toLocaleString("en-US")} bytes.`);
+  info.notes.push({ code: "id3-header", version, bytes: tagSize });
 
   if (version !== 2 && version !== 3 && version !== 4) {
-    info.notes.push(`ID3v2.${version} is not decoded frame by frame.`);
+    info.notes.push({ code: "id3-unsupported", version });
     return;
   }
   if (flags & 0x80) {
-    info.notes.push("The ID3 unsynchronisation flag is set, so frame text was left unread.");
+    info.notes.push({ code: "id3-unsync" });
     return;
   }
 
@@ -305,7 +318,7 @@ function parseId3v1(bytes: Uint8Array, info: ContainerInfo): void {
   pushTag(info, "ID3v1:album", "Album", album);
   pushTag(info, "ID3v1:year", "Year", year);
   pushTag(info, "ID3v1:comment", "Comment", comment);
-  info.notes.push("ID3v1 tag at the end of the file.");
+  info.notes.push({ code: "id3v1" });
 }
 
 function parseWave(bytes: Uint8Array, info: ContainerInfo): void {
@@ -356,7 +369,7 @@ function parseFlac(bytes: Uint8Array, info: ContainerInfo): void {
     const start = offset + 4;
     const end = start + size;
     if (end > bytes.length) {
-      info.notes.push("A FLAC metadata block ran past the end of the file.");
+      info.notes.push({ code: "flac-truncated" });
       return;
     }
     if (type === 4) parseVorbisComments(bytes.subarray(start, end), info);
@@ -370,17 +383,17 @@ function parseOgg(bytes: Uint8Array, info: ContainerInfo): void {
   const opusAt = indexOfBytes(region, ascii("OpusTags"));
   if (opusAt >= 0) {
     parseVorbisComments(region.subarray(opusAt + 8), info);
-    info.notes.push("Opus comment header.");
+    info.notes.push({ code: "opus" });
     return;
   }
   const vorbisMagic = new Uint8Array([0x03, 0x76, 0x6f, 0x72, 0x62, 0x69, 0x73]);
   const vorbisAt = indexOfBytes(region, vorbisMagic);
   if (vorbisAt >= 0) {
     parseVorbisComments(region.subarray(vorbisAt + 7), info);
-    info.notes.push("Vorbis comment header.");
+    info.notes.push({ code: "vorbis" });
     return;
   }
-  info.notes.push("No Vorbis or Opus comment header in the first part of this Ogg file.");
+  info.notes.push({ code: "ogg-none" });
 }
 
 function parseVorbisComments(bytes: Uint8Array, info: ContainerInfo): void {
@@ -424,7 +437,7 @@ function parseMp4(bytes: Uint8Array, info: ContainerInfo): void {
       });
     });
   });
-  if (!found) info.notes.push("No MP4 ilst metadata block was found.");
+  if (!found) info.notes.push({ code: "mp4-none" });
 }
 
 function parseIlst(bytes: Uint8Array, start: number, end: number, info: ContainerInfo): void {
@@ -482,7 +495,7 @@ function parseAiff(bytes: Uint8Array, info: ContainerInfo): void {
     }
     offset = start + size + (size % 2);
   }
-  info.notes.push("AIFF text chunks NAME, AUTH, and ANNO are read. Sample rate comes from the decoder when it can open the file.");
+  info.notes.push({ code: "aiff" });
 }
 
 function walkAtoms(

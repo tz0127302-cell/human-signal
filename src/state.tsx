@@ -6,7 +6,7 @@ import type { InspectStatus, Inspection, ThemeName } from "./types";
 interface SessionValue {
   inspection: Inspection | null;
   status: InspectStatus;
-  error: string | null;
+  error: "read-failed" | null;
   theme: ThemeName;
   setTheme: (theme: ThemeName) => void;
   inspectFile: (file: File) => Promise<void>;
@@ -18,7 +18,7 @@ const SessionContext = createContext<SessionValue | null>(null);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [inspection, setInspection] = useState<Inspection | null>(null);
   const [status, setStatus] = useState<InspectStatus>("idle");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<"read-failed" | null>(null);
   const [theme, setTheme] = useState<ThemeName>(() =>
     document.documentElement.dataset.theme === "night" ? "night" : "paper",
   );
@@ -46,7 +46,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setStatus("ready");
       } catch (caught) {
         setStatus("error");
-        setError(caught instanceof Error ? caught.message : "The file could not be read.");
+        setError("read-failed");
       }
     }
 

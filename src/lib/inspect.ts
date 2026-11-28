@@ -1,5 +1,5 @@
 import { toArrayBuffer } from "./bytes";
-import { MAX_TIMBRE_SECONDS, describe, measureChannels } from "./heuristics";
+import { MAX_TIMBRE_SECONDS, measureChannels } from "./heuristics";
 import { readContainer } from "./metadata";
 import { computeSpectrogram, monoForPicture, waveformPeaks } from "./spectrogram";
 import type { Inspection } from "../types";
@@ -33,7 +33,7 @@ export async function inspectBytes(request: InspectRequest): Promise<Inspection>
     containerNotes: container.notes,
     decoded: false,
     decodeError: null,
-    signals: [],
+    metrics: null,
     timbreCapped: false,
     peaks: [],
     spectrogram: null,
@@ -43,8 +43,7 @@ export async function inspectBytes(request: InspectRequest): Promise<Inspection>
   if (!decoded) {
     return {
       ...base,
-      decodeError:
-        "This browser could not decode the audio samples. Tags are shown when the container could be read. Try WAV or MP3 if a compressed file stays silent.",
+      decodeError: "undecodable",
     };
   }
 
@@ -60,7 +59,7 @@ export async function inspectBytes(request: InspectRequest): Promise<Inspection>
     durationSeconds: decoded.channels[0].length / decoded.sampleRate,
     sampleRate: decoded.sampleRate,
     channels: decoded.channels.length,
-    signals: describe(metrics),
+    metrics,
     timbreCapped: metrics.timbreCapped,
     peaks: waveformPeaks(decoded.channels, 960),
     spectrogram: computeSpectrogram(mono, decoded.sampleRate),

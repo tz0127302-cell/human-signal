@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { LocaleProvider } from "./i18n/context";
 import { SessionProvider } from "./state";
 import "@fontsource/fraunces/latin-500.css";
 import "@fontsource/fraunces/latin-600.css";
@@ -17,8 +18,10 @@ if (!root) throw new Error("Missing #root");
 
 createRoot(root).render(
   <StrictMode>
-    <SessionProvider>
-      <App />
-    </SessionProvider>
+    <LocaleProvider>
+      <SessionProvider>
+        <App />
+      </SessionProvider>
+    </LocaleProvider>
   </StrictMode>,
 );
